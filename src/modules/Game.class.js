@@ -1,4 +1,5 @@
-'use strict';
+
+import Board from './Board.class';
 
 /**
  * This class represents the game.
@@ -30,161 +31,165 @@ class Game {
       [0, 0, 0, 0],
     ],
   ) {
+    this.board = new Board();
     this.state = initialState;
     this.score = 0;
     this.status = 'idle';
+    this.lastMoveResult = null;
+    this.board.syncFromState(initialState);
     // eslint-disable-next-line no-console
     console.log(this.state);
   }
 
   moveLeft() {
-    let moved = false;
-
-    for (let row = 0; row < this.state.length; row++) {
-      // eslint-disable-next-line
-      let newRow = this.state[row].filter((cell) => cell !== 0); // Remove all zeros
-
-      for (let col = 0; col < newRow.length - 1; col++) {
-        if (newRow[col] === newRow[col + 1]) {
-          newRow[col] *= 2; // Merge cells
-          this.score += newRow[col]; // Add the value to the score
-          newRow[col + 1] = 0; // Set the next cell to zero
-          moved = true;
-        }
-      }
-      newRow = newRow.filter((cell) => cell !== 0); // Remove zeros again
-
-      while (newRow.length < 4) {
-        newRow.push(0); // Fill the rest with zeros
-      }
-
-      if (this.state[row].toString() !== newRow.toString()) {
-        moved = true;
-      }
-      this.state[row] = newRow;
-    }
-
-    if (moved) {
-      this.addRandomTile();
-      this.checkWin();
-      this.checkGameOver();
-    }
+    this.move('left');
   }
 
   moveRight() {
-    let moved = false;
-
-    for (let row = 0; row < this.state.length; row++) {
-      // eslint-disable-next-line
-      let newRow = this.state[row].filter((cell) => cell !== 0); // Remove all zeros
-
-      for (let col = newRow.length - 1; col > 0; col--) {
-        if (newRow[col] === newRow[col - 1]) {
-          newRow[col] *= 2; // Merge cells
-          this.score += newRow[col]; // Add the value to the score
-          newRow[col - 1] = 0; // Set the previous cell to zero
-          moved = true;
-        }
-      }
-      newRow = newRow.filter((cell) => cell !== 0); // Remove zeros again
-
-      while (newRow.length < 4) {
-        newRow.unshift(0); // Fill the rest with zeros
-      }
-
-      if (this.state[row].toString() !== newRow.toString()) {
-        moved = true;
-      }
-      this.state[row] = newRow;
-    }
-
-    if (moved) {
-      this.addRandomTile();
-      this.checkWin();
-      this.checkGameOver();
-    }
+    this.move('right');
   }
 
   moveUp() {
-    let moved = false;
-
-    for (let col = 0; col < this.state[0].length; col++) {
-      let newCol = [];
-
-      for (let row = 0; row < this.state.length; row++) {
-        if (this.state[row][col] !== 0) {
-          newCol.push(this.state[row][col]);
-        }
-      }
-
-      for (let row = 0; row < newCol.length - 1; row++) {
-        if (newCol[row] === newCol[row + 1]) {
-          newCol[row] *= 2; // Merge cells
-          this.score += newCol[row]; // Add the value to the score
-          newCol[row + 1] = 0; // Set the next cell to zero
-          moved = true;
-        }
-      }
-      newCol = newCol.filter((cell) => cell !== 0); // Remove zeros again
-
-      while (newCol.length < 4) {
-        newCol.push(0); // Fill the rest with zeros
-      }
-
-      for (let row = 0; row < this.state.length; row++) {
-        if (this.state[row][col] !== newCol[row]) {
-          moved = true;
-        }
-        this.state[row][col] = newCol[row];
-      }
-    }
-
-    if (moved) {
-      this.addRandomTile();
-      this.checkWin();
-      this.checkGameOver();
-    }
+    this.move('up');
   }
 
   moveDown() {
-    let moved = false;
+    this.move('down');
+  }
 
-    for (let col = 0; col < this.state[0].length; col++) {
-      let newCol = [];
+  move(direction) {
+    const animations = [];
+    const prevState = JSON.stringify(this.board.toState());
 
-      for (let row = this.state.length - 1; row >= 0; row--) {
-        if (this.state[row][col] !== 0) {
-          newCol.push(this.state[row][col]);
-        }
+    if (direction === 'left' || direction === 'right') {
+      for (let row = 0; row < this.board.size; row += 1) {
+        this.processLine(
+          this.board.getTilesInRow(row),
+          row,
+          null,
+          direction,
+          animations,
+        );
       }
-
-      for (let row = 0; row < newCol.length - 1; row++) {
-        if (newCol[row] === newCol[row + 1]) {
-          newCol[row] *= 2; // Merge cells
-          this.score += newCol[row]; // Add the score
-          newCol[row + 1] = 0; // Set the next cell to zero
-          moved = true;
-        }
-      }
-      newCol = newCol.filter((cell) => cell !== 0); // Remove zeros again
-
-      while (newCol.length < 4) {
-        newCol.push(0); // Fill the rest with zeros
-      }
-
-      for (let row = this.state.length - 1; row >= 0; row--) {
-        if (this.state[row][col] !== newCol[this.state.length - 1 - row]) {
-          moved = true;
-        }
-        this.state[row][col] = newCol[this.state.length - 1 - row];
+    } else {
+      for (let col = 0; col < this.board.size; col += 1) {
+        this.processLine(
+          this.board.getTilesInColumn(col),
+          null,
+          col,
+          direction,
+          animations,
+        );
       }
     }
 
+    this.syncState();
+
+    const moved = JSON.stringify(this.state) !== prevState;
+
     if (moved) {
-      this.addRandomTile();
+      const spawnedTile = this.addRandomTile();
+
+      if (spawnedTile) {
+        animations.push({
+          type: 'spawn',
+          tile: spawnedTile,
+        });
+      }
+
       this.checkWin();
       this.checkGameOver();
     }
+
+    this.lastMoveResult = {
+      moved, animations,
+    };
+  }
+
+  processLine(tiles, row, col, direction, animations) {
+    const isReverse = direction === 'right' || direction === 'down';
+    const orderedTiles = isReverse ? [...tiles].reverse() : [...tiles];
+    const processed = [];
+    let index = 0;
+
+    while (index < orderedTiles.length) {
+      const current = orderedTiles[index];
+
+      if (
+        index + 1 < orderedTiles.length
+        && current.value === orderedTiles[index + 1].value
+      ) {
+        const partner = orderedTiles[index + 1];
+        const fromRow = current.row;
+        const fromCol = current.col;
+        const partnerFromRow = partner.row;
+        const partnerFromCol = partner.col;
+
+        current.value *= 2;
+        current.wasMerged = true;
+        this.score += current.value;
+
+        this.board.removeTile(partner);
+
+        processed.push({
+          tile: current,
+          partner,
+          merged: true,
+          fromRow,
+          fromCol,
+          partnerFromRow,
+          partnerFromCol,
+        });
+        index += 2;
+      } else {
+        processed.push({
+          tile: current,
+          partner: null,
+          merged: false,
+          fromRow: current.row,
+          fromCol: current.col,
+        });
+        index += 1;
+      }
+    }
+
+    processed.forEach((item, itemIndex) => {
+      const targetIndex = isReverse
+        ? this.board.size - 1 - itemIndex
+        : itemIndex;
+      const toRow = row !== null ? row : targetIndex;
+      const toCol = col !== null ? col : targetIndex;
+
+      animations.push({
+        type: item.merged ? 'merge' : 'move',
+        tile: item.tile,
+        partner: item.partner,
+        fromRow: item.fromRow,
+        fromCol: item.fromCol,
+        partnerFromRow: item.partnerFromRow,
+        partnerFromCol: item.partnerFromCol,
+        toRow,
+        toCol,
+      });
+
+      this.board.placeTile(item.tile, toRow, toCol);
+
+      if (item.partner) {
+        animations.push({
+          type: 'move',
+          tile: item.partner,
+          partner: null,
+          fromRow: item.partnerFromRow,
+          fromCol: item.partnerFromCol,
+          toRow,
+          toCol,
+        });
+      }
+    });
+  }
+
+  syncState() {
+    this.state = this.board.toState();
   }
 
   /**
@@ -199,6 +204,27 @@ class Game {
    */
   getState() {
     return this.state;
+  }
+
+  /**
+   * @returns {import('./Board.class').default}
+   */
+  getBoard() {
+    return this.board;
+  }
+
+  /**
+   * @returns {import('./Tile.class').default[]}
+   */
+  getTiles() {
+    return this.board.getAllTiles();
+  }
+
+  /**
+   * @returns {{ moved: boolean, animations: object[] } | null}
+   */
+  getLastMoveResult() {
+    return this.lastMoveResult;
   }
 
   /**
@@ -220,8 +246,10 @@ class Game {
    */
   start() {
     this.status = 'playing';
+    this.lastMoveResult = null;
     this.addRandomTile();
     this.addRandomTile();
+    this.syncState();
   }
 
   /**
@@ -236,32 +264,40 @@ class Game {
     ];
     this.score = 0;
     this.status = 'idle';
+    this.lastMoveResult = null;
+    this.board.clear();
   }
-
-  // Add your own methods here
 
   addRandomTile() {
     const emptyCells = [];
 
-    for (let row = 0; row < this.state.length; row++) {
-      for (let cell = 0; cell < this.state[row].length; cell++) {
+    for (let row = 0; row < this.state.length; row += 1) {
+      for (let cell = 0; cell < this.state[row].length; cell += 1) {
         if (this.state[row][cell] === 0) {
-          emptyCells.push({ row, cell });
+          emptyCells.push({
+            row, cell,
+          });
         }
       }
     }
 
-    if (emptyCells.length > 0) {
-      const { row, cell } =
-        emptyCells[Math.floor(Math.random() * emptyCells.length)];
-
-      this.state[row][cell] = Math.random() < 0.9 ? 2 : 4;
+    if (emptyCells.length === 0) {
+      return null;
     }
+
+    const { row: targetRow, cell: targetCol }
+      = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+    const value = Math.random() < 0.9 ? 2 : 4;
+    const tile = this.board.createTile(value, targetRow, targetCol, true);
+
+    this.state[targetRow][targetCol] = value;
+
+    return tile;
   }
 
   checkWin() {
-    for (let row = 0; row < this.state.length; row++) {
-      for (let cell = 0; cell < this.state[row].length; cell++) {
+    for (let row = 0; row < this.state.length; row += 1) {
+      for (let cell = 0; cell < this.state[row].length; cell += 1) {
         if (this.state[row][cell] === 2048) {
           this.status = 'win';
 
@@ -274,8 +310,8 @@ class Game {
   }
 
   checkGameOver() {
-    for (let row = 0; row < this.state.length; row++) {
-      for (let cell = 0; cell < this.state[row].length; cell++) {
+    for (let row = 0; row < this.state.length; row += 1) {
+      for (let cell = 0; cell < this.state[row].length; cell += 1) {
         if (this.state[row][cell] === 0) {
           return false;
         }
