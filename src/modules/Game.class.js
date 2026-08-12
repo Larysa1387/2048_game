@@ -37,8 +37,6 @@ class Game {
     this.status = 'idle';
     this.lastMoveResult = null;
     this.board.syncFromState(initialState);
-    // eslint-disable-next-line no-console
-    console.log(this.state);
   }
 
   moveLeft() {

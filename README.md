@@ -4,6 +4,52 @@ Classic 2048 puzzle game built with JavaScript, SCSS, and Parcel.
 
 - [DEMO LINK](https://Larysa1387.github.io/2048_game/)
 
+## How to clone project and run it locally
+
+### Requirements
+
+- [Node.js](https://nodejs.org/) (LTS version recommended)
+- npm (comes with Node.js)
+- Git
+
+### Steps
+
+1. Clone the repository:
+
+```bash
+git clone https://github.com/Larysa1387/2048_game.git
+cd 2048_game
+```
+
+2. Install dependencies:
+
+```bash
+npm install
+```
+
+3. Start the development server:
+
+```bash
+npm start
+```
+
+4. Open the app in your browser. The local address is usually:
+
+```
+http://localhost:8080
+```
+
+Parcel will print the exact URL in the terminal after the server starts.
+
+### Other useful commands
+
+```bash
+npm run build   # create a production build in the dist folder
+npm run lint    # run linters
+npm test        # run linters and tests
+npm run deploy  # deploy the build to GitHub Pages
+```
+
 ## How to play
 
 1. Press **Start** to begin.
